@@ -1,0 +1,6 @@
+---
+- name: Lab offload worker
+  ansible.builtin.import_playbook: playbooks/lab-worker.yml
+
+- name: Endora unified app and Core trust service
+  ansible.builtin.import_playbook: playbooks/endora-service.yml

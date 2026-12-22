@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Managed by Ansible (endora_service). Non-destructive SQLite backup, fails closed.
+# Run with the services stopped. Usage: pre-upgrade-backup.sh [DB_PATH [BACKUP_DIR]]
+# Set ENDORA_BACKUP_ALLOW_ROW_DROP=1 only after an intentional bulk delete.
+set -euo pipefail
+umask 077
+DB_DEFAULT={{ endora_db_path | quote }}
+DIR_DEFAULT={{ endora_backup_dir | quote }}
+DB="${1:-$DB_DEFAULT}"
+DIR="${2:-$DIR_DEFAULT}"
+export PYTHONDONTWRITEBYTECODE=1
+exec python3 -B - "$DB" "$DIR" <<'PY'
+import datetime
+import glob
+import os
+import sqlite3
+import sys
+
+src, outdir = sys.argv[1], sys.argv[2]
+
+
+def die(msg):
+    sys.stderr.write("backup refused: %s\n" % msg)
+    sys.exit(1)
+
+
+def counts(conn):
+    names = [r[0] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+    return {n: conn.execute('SELECT count(*) FROM "%s"' % n.replace('"', '""')).fetchone()[0] for n in names}
+
+
+if not os.path.isfile(src):
+    die("source database not found")
+os.makedirs(outdir, mode=0o700, exist_ok=True)
+os.chmod(outdir, 0o700)
+previous = sorted(glob.glob(os.path.join(glob.escape(outdir), "endora-core-*.sqlite3")))
+stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+final = os.path.join(outdir, "endora-core-%s.sqlite3" % stamp)
+partial = os.path.join(outdir, ".partial-%d" % os.getpid())
+try:
+    s = sqlite3.connect(src)
+    src_counts = counts(s)
+    d = sqlite3.connect(partial)
+    s.backup(d)
+    s.close()
+    verdict = d.execute("PRAGMA integrity_check").fetchone()[0]
+    if verdict != "ok":
+        die("integrity_check on the backup said: %s" % verdict)
+    new_counts = counts(d)
+    d.close()
+    if new_counts != src_counts:
+        die("row counts differ between source and backup")
+    if previous and os.environ.get("ENDORA_BACKUP_ALLOW_ROW_DROP") != "1":
+        p = sqlite3.connect(previous[-1])
+        old_counts = counts(p)
+        p.close()
+        for table, n in old_counts.items():
+            if new_counts.get(table, 0) < n:
+                die("row count dropped in %s (%d -> %d)" % (table, n, new_counts.get(table, 0)))
+    os.chmod(partial, 0o600)
+    os.rename(partial, final)
+    print(final)
+except sqlite3.Error as exc:
+    die("sqlite error: %s" % exc)
+finally:
+    if os.path.exists(partial):
+        os.remove(partial)
+PY

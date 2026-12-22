@@ -1,0 +1,5 @@
+# Managed by Ansible (lab_worker). Source this from offload jobs.
+umask 077
+export PYTHONDONTWRITEBYTECODE=1
+export LAB_WORKER_USER={{ lab_worker_user | quote }}
+export LAB_WORKSPACE_DIR={{ lab_worker_workspace_dir | quote }}

@@ -1,0 +1,72 @@
+---
+- name: Validate inputs
+  ansible.builtin.import_tasks: validate.yml
+  tags: [validate]
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ lab_worker_base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: lab_worker_manage_packages is sameas true
+
+- name: Install optional Node.js
+  ansible.builtin.apt:
+    name: "{{ lab_worker_node_packages }}"
+    state: present
+  when:
+    - lab_worker_manage_packages is sameas true
+    - lab_worker_install_node is sameas true
+
+- name: Install optional Rust toolchain
+  ansible.builtin.apt:
+    name: "{{ lab_worker_rust_packages }}"
+    state: present
+  when:
+    - lab_worker_manage_packages is sameas true
+    - lab_worker_install_rust_toolchain is sameas true
+
+- name: Ensure the worker user exists
+  ansible.builtin.user:
+    name: "{{ lab_worker_user }}"
+    state: present
+
+- name: Create the workspace (0700)
+  ansible.builtin.file:
+    path: "{{ lab_worker_workspace_dir }}"
+    state: directory
+    owner: "{{ lab_worker_user }}"
+    mode: "0700"
+
+- name: Create the env directory (0700)
+  ansible.builtin.file:
+    path: "{{ lab_worker_env_dir }}"
+    state: directory
+    owner: "{{ lab_worker_user }}"
+    mode: "0700"
+
+- name: Write the offload helper env file
+  ansible.builtin.template:
+    src: offload-env.sh.j2
+    dest: "{{ lab_worker_env_file }}"
+    owner: "{{ lab_worker_user }}"
+    mode: "0600"
+  notify: lab_worker env updated
+
+- name: Create the ssh directory (0700)
+  ansible.builtin.file:
+    path: "{{ lab_worker_ssh_dir }}"
+    state: directory
+    owner: "{{ lab_worker_user }}"
+    mode: "0700"
+  when: lab_worker_authorized_keys | length > 0
+
+- name: Authorize offload public keys
+  ansible.builtin.lineinfile:
+    path: "{{ lab_worker_ssh_dir }}/authorized_keys"
+    line: "{{ item }}"
+    create: true
+    owner: "{{ lab_worker_user }}"
+    mode: "0600"
+  loop: "{{ lab_worker_authorized_keys }}"

@@ -1,0 +1,4 @@
+---
+- name: lab_worker env updated
+  ansible.builtin.debug:
+    msg: "Offload env file changed; new shells pick it up with: . {{ lab_worker_env_file }}"

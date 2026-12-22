@@ -1,0 +1,6 @@
+inventories/local/
+inventory.local.yml
+vault.yml
+.vault_pass
+__pycache__/
+*.pyc

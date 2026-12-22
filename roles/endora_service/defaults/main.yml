@@ -1,0 +1,49 @@
+---
+endora_user: labuser
+endora_user_uid: 1000
+endora_home: "/home/{{ endora_user }}"
+endora_install_dir: "{{ endora_home }}/endora"
+endora_data_dir: "{{ endora_home }}/endora-data"
+endora_backup_dir: "{{ endora_data_dir }}/backups"
+# Core SQLite database (what pre-upgrade-backup.sh protects).
+endora_db_path: "{{ endora_data_dir }}/endora-core.sqlite3"
+# endora-desk reads its settings from this file (desk.conf); the role does not write it.
+endora_core_config: "{{ endora_data_dir }}/desk.conf"
+# The unified app keeps its own SQLite state file (--db).
+endora_app_db_path: "{{ endora_data_dir }}/endora-app.sqlite3"
+
+# Binaries are staged offline. Optional controller-side sources to copy from.
+endora_core_bin: "{{ endora_install_dir }}/bin/endora-desk"
+endora_app_bin: "{{ endora_install_dir }}/bin/endora-unified-phone"
+endora_core_binary_src: ""
+endora_app_binary_src: ""
+
+# Core trust service MUST stay on 127.0.0.1 (endora_app.py only accepts that core URL host).
+# Emitted as: endora-desk --config FILE --listen HOST:PORT
+endora_core_bind_host: "127.0.0.1"
+endora_core_bind_port: 8797
+endora_core_url: "http://{{ endora_core_bind_host }}:{{ endora_core_bind_port }}/api/v1/trust"
+# App bind: endora_app.py --host/--port; --host accepts 127.0.0.1 only.
+endora_app_bind_host: "127.0.0.1"
+endora_app_bind_port: 10004
+
+# systemd scope: user (default) or system.
+endora_systemd_scope: user
+endora_start_services: false
+endora_enable_linger: true
+
+# Opt-in flags of endora_app.py (parse_cli_args). Only a real boolean true adds the flag.
+# External connectors (portal, caldav, imap, ha, outbound mail) deliberately have NO CLI flag
+# in endora_app.py: they are controlled only through Endora's authenticated policy and vault flow.
+endora_allow_readonly_live: false
+endora_allow_gvisor_sandbox: false
+endora_allow_weather_live: false
+endora_allow_media_live: false
+endora_enable_scheduler: false
+endora_enable_local_embeddings: false
+endora_core_supports_readonly_recovery: false
+
+# Plain settings only. Names must be [A-Za-z_][A-Za-z0-9_]*; values are limited to a safe
+# character set (no quotes, backslash, percent, dollar or newlines). Secret-looking ones are refused.
+endora_service_env:
+  RUST_LOG: info

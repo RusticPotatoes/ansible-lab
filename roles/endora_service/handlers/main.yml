@@ -1,0 +1,28 @@
+---
+- name: endora daemon reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+    scope: "{{ endora_systemd_scope }}"
+  become_user: "{{ endora_user if endora_systemd_scope == 'user' else 'root' }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ endora_user_uid }}"
+
+- name: endora restart core
+  ansible.builtin.systemd:
+    name: endora-core-trust.service
+    state: restarted
+    scope: "{{ endora_systemd_scope }}"
+  become_user: "{{ endora_user if endora_systemd_scope == 'user' else 'root' }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ endora_user_uid }}"
+  when: endora_start_services is sameas true
+
+- name: endora restart app
+  ansible.builtin.systemd:
+    name: endora-unified-phone.service
+    state: restarted
+    scope: "{{ endora_systemd_scope }}"
+  become_user: "{{ endora_user if endora_systemd_scope == 'user' else 'root' }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ endora_user_uid }}"
+  when: endora_start_services is sameas true

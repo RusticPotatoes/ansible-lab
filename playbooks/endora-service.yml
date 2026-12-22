@@ -1,0 +1,7 @@
+---
+- name: Deploy Endora unified app and Core trust service
+  hosts: endora_hosts
+  gather_facts: false
+  become: true
+  roles:
+    - role: endora_service

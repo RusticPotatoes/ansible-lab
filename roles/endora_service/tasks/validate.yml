@@ -1,0 +1,57 @@
+---
+- name: Refuse unsafe endora_service inputs (fail closed)
+  ansible.builtin.assert:
+    that:
+      - endora_user is string
+      - endora_user is match('^[a-z_][a-z0-9_-]*$')
+      - endora_user_uid is integer
+      - endora_user_uid >= 0
+      - endora_systemd_scope in ['user', 'system']
+      - endora_start_services is boolean
+      - endora_enable_linger is boolean
+      - endora_allow_readonly_live is boolean
+      - endora_allow_gvisor_sandbox is boolean
+      - endora_allow_weather_live is boolean
+      - endora_allow_media_live is boolean
+      - endora_enable_scheduler is boolean
+      - endora_enable_local_embeddings is boolean
+      - endora_core_supports_readonly_recovery is boolean
+      - endora_core_bind_host == '127.0.0.1'
+      - endora_core_bind_port is integer
+      - endora_core_bind_port >= 1024
+      - endora_core_bind_port <= 65535
+      - endora_app_bind_host == '127.0.0.1'
+      - endora_app_bind_port is integer
+      - endora_app_bind_port >= 1024
+      - endora_app_bind_port <= 65535
+      - endora_home is string
+      - endora_home is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_install_dir is string
+      - endora_install_dir is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_data_dir is string
+      - endora_data_dir is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_backup_dir is string
+      - endora_backup_dir is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_db_path is string
+      - endora_db_path is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_core_config is string
+      - endora_core_config is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_app_db_path is string
+      - endora_app_db_path is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_core_bin is string
+      - endora_core_bin is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_app_bin is string
+      - endora_app_bin is match('^/[A-Za-z0-9 ._/+@:,=-]*$')
+      - endora_service_env is mapping
+      - (endora_service_env.keys() | reject('match', '^[A-Za-z_][A-Za-z0-9_]*$') | list | length) == 0
+      - (endora_service_env.values() | map('string') | reject('match', '^[A-Za-z0-9 ._/+@:,=-]*$') | list | length) == 0
+      - (endora_service_env.keys() | select('search', '(?i)(secret|token|passw|credential|api_?key|private)') | list | length) == 0
+      - (endora_service_env.values() | map('string') | select('search', '(?i)(-----BEGIN|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,})') | list | length) == 0
+    fail_msg: >-
+      endora_service refuses to run: feature toggles must be real booleans, the Core
+      trust service must bind loopback only (127.0.0.1), ports must be valid, the user must be
+      a plain POSIX name, paths and env values must use the safe character set (no quotes,
+      backslash, percent, dollar or newlines), scope must be user or system, and no secrets
+      may be placed in service env vars.
+    quiet: true
+  tags: [validate]

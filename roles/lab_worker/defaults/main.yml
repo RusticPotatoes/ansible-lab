@@ -1,0 +1,30 @@
+---
+lab_worker_user: labuser
+lab_worker_home: "/home/{{ lab_worker_user }}"
+lab_worker_workspace_dir: "{{ lab_worker_home }}/lab-workspace"
+lab_worker_env_dir: "{{ lab_worker_home }}/.config/endora-lab"
+lab_worker_env_file: "{{ lab_worker_env_dir }}/offload-env.sh"
+lab_worker_ssh_dir: "{{ lab_worker_home }}/.ssh"
+
+# Base packages (apt). Set false to skip package management entirely.
+lab_worker_manage_packages: true
+lab_worker_base_packages:
+  - python3
+  - git
+  - sqlite3
+  - rsync
+  - ca-certificates
+
+# Opt-in extras, off so a fresh Pi 5 stays lean.
+lab_worker_install_node: false
+lab_worker_node_packages:
+  - nodejs
+  - npm
+lab_worker_install_rust_toolchain: false
+lab_worker_rust_packages:
+  - build-essential
+  - rustc
+  - cargo
+
+# Public keys only, one line each. Private key material is refused.
+lab_worker_authorized_keys: []

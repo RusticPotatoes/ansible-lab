@@ -1,0 +1,47 @@
+# Managed by Ansible (endora_service). Do not edit by hand.
+{% set argv = [endora_app_bin, '--host', endora_app_bind_host, '--port', endora_app_bind_port | string, '--db', endora_app_db_path, '--core-url', endora_core_url] %}
+# External connectors have no CLI flag in endora_app.py; they are never set here.
+{% if endora_allow_readonly_live is sameas true %}
+{% set _ = argv.append('--allow-readonly-live') %}
+{% endif %}
+{% if endora_allow_gvisor_sandbox is sameas true %}
+{% set _ = argv.append('--allow-gvisor-sandbox') %}
+{% endif %}
+{% if endora_allow_weather_live is sameas true %}
+{% set _ = argv.append('--allow-weather-live') %}
+{% endif %}
+{% if endora_allow_media_live is sameas true %}
+{% set _ = argv.append('--allow-media-live') %}
+{% endif %}
+{% if endora_enable_scheduler is sameas true %}
+{% set _ = argv.append('--enable-scheduler') %}
+{% endif %}
+{% if endora_enable_local_embeddings is sameas true %}
+{% set _ = argv.append('--enable-local-embeddings') %}
+{% endif %}
+{% if endora_core_supports_readonly_recovery is sameas true %}
+{% set _ = argv.append('--core-supports-readonly-recovery') %}
+{% endif %}
+{% set q = [] %}
+{% for a in argv %}
+{% set _ = q.append('"' ~ a ~ '"') %}
+{% endfor %}
+[Unit]
+Description=Endora Unified App
+After=network.target endora-core-trust.service
+Wants=endora-core-trust.service
+
+[Service]
+Type=simple
+ExecStart={{ q | join(' ') }}
+{% for k, v in endora_service_env.items() %}
+Environment="{{ k }}={{ v }}"
+{% endfor %}
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy={{ 'default.target' if endora_systemd_scope == 'user' else 'multi-user.target' }}

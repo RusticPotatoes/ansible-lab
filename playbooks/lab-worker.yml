@@ -1,0 +1,7 @@
+---
+- name: Provision a lab offload worker
+  hosts: lab_workers
+  gather_facts: false
+  become: true
+  roles:
+    - role: lab_worker

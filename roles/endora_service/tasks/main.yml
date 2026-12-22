@@ -1,0 +1,116 @@
+---
+- name: Validate inputs
+  ansible.builtin.import_tasks: validate.yml
+  tags: [validate]
+
+- name: Create install and bin directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ endora_user }}"
+    mode: "0755"
+  loop:
+    - "{{ endora_install_dir }}"
+    - "{{ endora_install_dir }}/bin"
+
+- name: Create data and backup directories (0700)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ endora_user }}"
+    mode: "0700"
+  loop:
+    - "{{ endora_data_dir }}"
+    - "{{ endora_backup_dir }}"
+
+- name: Copy staged Core binary
+  ansible.builtin.copy:
+    src: "{{ endora_core_binary_src }}"
+    dest: "{{ endora_core_bin }}"
+    owner: "{{ endora_user }}"
+    mode: "0755"
+  when: endora_core_binary_src | length > 0
+  notify: endora restart core
+
+- name: Copy staged app binary
+  ansible.builtin.copy:
+    src: "{{ endora_app_binary_src }}"
+    dest: "{{ endora_app_bin }}"
+    owner: "{{ endora_user }}"
+    mode: "0755"
+  when: endora_app_binary_src | length > 0
+  notify: endora restart app
+
+- name: Install the pre-upgrade backup script
+  ansible.builtin.template:
+    src: pre-upgrade-backup.sh.j2
+    dest: "{{ endora_install_dir }}/bin/pre-upgrade-backup.sh"
+    owner: "{{ endora_user }}"
+    mode: "0700"
+
+- name: Check for an existing database
+  ansible.builtin.stat:
+    path: "{{ endora_db_path }}"
+  register: endora_db_stat
+
+- name: Restrict the SQLite database to 0600
+  ansible.builtin.file:
+    path: "{{ endora_db_path }}"
+    state: file
+    owner: "{{ endora_user }}"
+    mode: "0600"
+  when: endora_db_stat.stat.exists
+
+- name: Enable linger for user-scope units
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ endora_user }}"
+    creates: "/var/lib/systemd/linger/{{ endora_user }}"
+  when:
+    - endora_systemd_scope == 'user'
+    - endora_enable_linger is sameas true
+
+- name: Set the unit directory
+  ansible.builtin.set_fact:
+    endora_unit_dir: "{{ endora_home ~ '/.config/systemd/user' if endora_systemd_scope == 'user' else '/etc/systemd/system' }}"
+
+- name: Create the unit directory
+  ansible.builtin.file:
+    path: "{{ endora_unit_dir }}"
+    state: directory
+    owner: "{{ endora_user if endora_systemd_scope == 'user' else 'root' }}"
+    mode: "0755"
+
+- name: Install the Core trust unit
+  ansible.builtin.template:
+    src: endora-core-trust.service.j2
+    dest: "{{ endora_unit_dir }}/endora-core-trust.service"
+    mode: "0644"
+  notify:
+    - endora daemon reload
+    - endora restart core
+
+- name: Install the unified phone app unit
+  ansible.builtin.template:
+    src: endora-unified-phone.service.j2
+    dest: "{{ endora_unit_dir }}/endora-unified-phone.service"
+    mode: "0644"
+  notify:
+    - endora daemon reload
+    - endora restart app
+
+- name: Flush handlers so units reload before enabling
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the units (opt-in)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    scope: "{{ endora_systemd_scope }}"
+  become_user: "{{ endora_user if endora_systemd_scope == 'user' else 'root' }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ endora_user_uid }}"
+  loop:
+    - endora-core-trust.service
+    - endora-unified-phone.service
+  when: endora_start_services is sameas true

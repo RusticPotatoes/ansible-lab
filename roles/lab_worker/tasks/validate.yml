@@ -1,0 +1,25 @@
+---
+- name: Refuse unsafe lab_worker inputs (fail closed)
+  ansible.builtin.assert:
+    that:
+      - lab_worker_user is string
+      - lab_worker_user | length > 0
+      - lab_worker_user is match('^[a-z_][a-z0-9_-]*$')
+      - lab_worker_workspace_dir is string
+      - lab_worker_workspace_dir | length > 0
+      - lab_worker_workspace_dir is match('^/')
+      - (lab_worker_workspace_dir | regex_replace('/+$', '')) != ''
+      - lab_worker_manage_packages is boolean
+      - lab_worker_install_node is boolean
+      - lab_worker_install_rust_toolchain is boolean
+      - lab_worker_authorized_keys is iterable
+      - lab_worker_authorized_keys is not string
+      - (lab_worker_authorized_keys | select('search', 'PRIVATE KEY') | list | length) == 0
+      - (lab_worker_authorized_keys | reject('match', '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh[.]com) [A-Za-z0-9+/=]+( .*)?$') | list | length) == 0
+      - (lab_worker_authorized_keys | select('search', '[\\n\\r]') | list | length) == 0
+    fail_msg: >-
+      lab_worker refuses to run: user and workspace must be non-empty, the workspace
+      must be an absolute path other than /, toggles must be real booleans, and
+      authorized keys must be public key lines (PRIVATE KEY material is rejected).
+    quiet: true
+  tags: [validate]

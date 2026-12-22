@@ -1,0 +1,21 @@
+---
+# ansible-lab: generic example inventory. Copy to the git-ignored inventory.local.yml and edit.
+# Addresses are RFC 5737 documentation addresses; replace them with your own.
+all:
+  vars:
+    ansible_user: labuser
+  children:
+    lab_workers:
+      hosts:
+        endora-worker.example.internal:
+          ansible_host: 192.0.2.10
+      vars:
+        lab_worker_user: labuser
+        lab_worker_authorized_keys:
+          - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExamplePlaceholderKeyOnly lab@example.com"
+    endora_hosts:
+      hosts:
+        endora-host.example.internal:
+          ansible_host: 192.0.2.20
+      vars:
+        endora_user: labuser

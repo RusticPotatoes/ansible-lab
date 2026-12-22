@@ -1,0 +1,24 @@
+# Managed by Ansible (endora_service). Do not edit by hand.
+{% set argv = [endora_core_bin, '--config', endora_core_config, '--listen', endora_core_bind_host ~ ':' ~ endora_core_bind_port] %}
+{% set q = [] %}
+{% for a in argv %}
+{% set _ = q.append('"' ~ a ~ '"') %}
+{% endfor %}
+[Unit]
+Description=Endora Core Trust Service (loopback only)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart={{ q | join(' ') }}
+{% for k, v in endora_service_env.items() %}
+Environment="{{ k }}={{ v }}"
+{% endfor %}
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy={{ 'default.target' if endora_systemd_scope == 'user' else 'multi-user.target' }}
